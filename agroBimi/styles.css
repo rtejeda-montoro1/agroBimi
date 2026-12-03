@@ -169,6 +169,10 @@ button:disabled {
   cursor: not-allowed;
 }
 .btn-primary:disabled:hover { background: var(--primary); }
+/* «Guardar CON paletización» en el alta de registros. */
+.btn-paletizar { background: var(--success); color: #fff; }
+.btn-paletizar:hover { background: #15803d; }
+.btn-paletizar:disabled:hover { background: var(--success); }
 
 /* Filas clicables (ej. cajas en cámara -> registros del agricultor) */
 .fila-clic { cursor: pointer; transition: background .12s; }

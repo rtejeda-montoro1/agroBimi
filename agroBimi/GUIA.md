@@ -63,6 +63,11 @@ vuelve tiene que pagarlo.
 Para cambiar solo las cajas sin abrir el registro entero, pulsa el icono 📦
 de la fila y luego «✏ Editar».
 
+Al **añadir** un registro hay dos botones: **«Guardar»** lo apunta sin más
+(no entra en la cámara) y **«📦 Guardar CON paletización»** (verde) hace lo
+mismo que registrar en la báscula: las cajas entradas van a la cámara y se
+reparten en palets. Esos registros salen marcados con **📦 Paletizado**.
+
 **Ver los descuadres:** «⚖ Control de cajas». Filtra por agricultor, campaña
 y fechas, y marca **«Solo descuadres»** para ver únicamente a quien debe
 cajas. La lista sale ordenada por lo que más debe.
@@ -158,7 +163,7 @@ cajas, imprimir su etiqueta y darles salida con un albarán.
 báscula van a la cámara y **se reparten solas en palets** al pesar, salvo
 las que se apuntan con «Registrar sin paletización» (ver abajo). Los
 registros que se apuntan a mano en la oficina **no** entran en la cámara ni
-en los palets: eso solo se hace desde la báscula. Ejemplo:
+en los palets, salvo si se guardan con **«📦 Guardar CON paletización»**. Ejemplo:
 el agricultor 1 trae 30 cajas y el 2 trae 40: el palet 1 se llena con 30 + 30
 y las 10 que sobran abren el palet 2.
 
@@ -279,7 +284,9 @@ completos, cajas listas para salir, cajas en cámara y cajas **sin palet**
 
 **Etiquetas de palet:** cuando una pesada completa un palet, su etiqueta
 sale sola en la impresora de pegatinas (después del justificante, si se
-pidió). También se puede imprimir con **🏷 Imprimir etiqueta** en la tarjeta
+pidió). Si el palet se completa desde la oficina (editándolo a mano, con
+«+ Nuevo palet» o con «Guardar CON paletización»), la etiqueta **no** sale
+sola: hay que pulsar «🏷 Imprimir etiqueta». También se puede imprimir con **🏷 Imprimir etiqueta** en la tarjeta
 del palet. Para eso tiene que estar abierto **QZ Tray** (el icono junto al
 reloj): si no lo está, sale un aviso; ábrelo y la tablet la vuelve a
 intentar sola cada minuto (o imprímela con el botón). Desde la oficina se siguen pudiendo imprimir en **📦 Stock en cámara**.

@@ -155,3 +155,27 @@ test("bascula manual label of an unfinished pallet does not stop its automatic l
   assert.equal(impresas.length, 1);
   assert.deepEqual(leer(almacen, "bascula_palets_completos"), [], "uno en progreso no se apunta");
 });
+
+test("bascula does not print by itself the label of a pallet completed from the office", async () => {
+  // Tras enviar una pesada la tablet mira los palets: el 9 se completó hoy,
+  // pero desde la oficina. El 10, con la pesada: ese sí sale.
+  const almacen = new Map([
+    ["bascula_palets_completos", "[]"],
+    ["bascula_pendientes", JSON.stringify([pesadaPendiente])],
+  ]);
+  let enviada = false;
+  const impresas = [];
+  await cargarBascula({
+    almacen,
+    palets: () => (enviada
+      ? [{ ...PALET, completado_en_bascula: false },
+        { ...PALET, id: 10, codigo: "P-10", secuencia: 10, completado_en_bascula: true }]
+      : []),
+    alRegistrar: () => { enviada = true; },
+    qz: async (t) => { impresas.push(t); },
+  });
+  assert.equal(impresas.length, 1);
+  assert.match(impresas[0].html, /P-10/);
+  assert.deepEqual(leer(almacen, "bascula_palets_completos").sort(), [10, 9].sort(), "el 9 se da por conocido");
+  assert.deepEqual(leer(almacen, "bascula_etiquetas_pendientes"), []);
+});

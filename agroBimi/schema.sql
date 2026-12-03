@@ -122,7 +122,9 @@ create index if not exists liquidaciones_periodo_idx    on liquidaciones (fecha_
 --    (cajas_vacias_devueltas). Descuadre = retiradas − llenas − vacías.
 --    liquidacion_id: marca el registro como ya liquidado para que no entre
 --    en otra liquidación.
---    De la báscula: origen = 'bascula' (null = apuntado en la oficina);
+--    De la báscula: origen = 'bascula' (null = apuntado en la oficina;
+--    'oficina_palet' = apuntado en la oficina con «Guardar CON
+--    paletización»: entra en la cámara y en palets como los de la báscula);
 --    client_uuid, el identificador que genera la tablet (si la red falla
 --    y reenvía, el servidor sabe que ya lo tenía); pesada_en, cuándo se
 --    pesó (no cuándo llegó al servidor, que puede ser horas después).
@@ -246,6 +248,14 @@ create table if not exists palets (
   fecha_completo date,                      -- cuándo llegó a las cajas por palet
   albaran_id     bigint      references albaranes_salida(id) on delete set null
 );
+
+-- completado_en_bascula: si lo que completó el palet se hizo desde la
+-- tablet de la báscula (una pesada). Solo entonces la tablet imprime sola
+-- su etiqueta; un palet completado desde la oficina (a mano, con «Guardar
+-- CON paletización» o al cambiar las cajas por palet) solo se imprime al
+-- pulsar «Imprimir etiqueta». Null: completado antes de existir la
+-- columna (diciembre de 2026) o en formación.
+alter table palets add column if not exists completado_en_bascula boolean;
 
 create index if not exists palets_campana_idx on palets (campana_id);
 create index if not exists palets_fecha_idx   on palets (fecha);
@@ -822,8 +832,10 @@ end $$;
 -- 16) PALETIZACIÓN AUTOMÁTICA Y ALBARANES DE SALIDA
 --     Todas las cajas que pasan por la báscula van a la cámara y, al pesar,
 --     se reparten solas en palets de 60 (cajas_por_palet). Solo las de la
---     báscula (origen = 'bascula'): lo apuntado a mano en la oficina no
---     entra en la cámara ni en ningún palet. Las que aún no
+--     báscula (origen = 'bascula') y las apuntadas en la oficina con
+--     «Guardar CON paletización» (origen = 'oficina_palet'): lo demás
+--     apuntado a mano en la oficina no entra en la cámara ni en ningún
+--     palet. Las que aún no
 --     forman un palet completo están "en cámara". Los palets salen con un
 --     albarán de salida.
 --     Excepción: «Registrar sin paletización» en la báscula. Esas cajas
@@ -889,7 +901,8 @@ $$;
 -- Total del palet y fecha de llenado: cuando llega a las cajas por palet
 -- se le pone la fecha de la última pesada que entró; si después baja (se
 -- corrige una pesada), vuelve a estar "en formación". Los palets ya
--- salidos no cambian.
+-- salidos no cambian. Al completarse se apunta si fue desde la báscula
+-- (completado_en_bascula): la tablet solo imprime sola esas etiquetas.
 create or replace function public.palet_actualizar_total(p_palet_id bigint)
 returns void
 language sql
@@ -900,6 +913,12 @@ as $$
         when p.fecha_salida is not null then p.fecha_completo
         when t.total >= public.cajas_por_palet()
           then coalesce(p.fecha_completo, t.ultima, (now() at time zone 'Europe/Madrid')::date)
+        else null
+      end,
+      completado_en_bascula = case
+        when p.fecha_salida is not null then p.completado_en_bascula
+        when t.total >= public.cajas_por_palet() then
+          case when p.fecha_completo is null then public.es_bascula() else p.completado_en_bascula end
         else null
       end
   from (
@@ -984,7 +1003,7 @@ begin
 
   select * into r from registros where id = p_registro_id;
   if not found or r.fecha is null then return; end if;
-  if r.origen is distinct from 'bascula' then return; end if;
+  if r.origen is null or r.origen not in ('bascula', 'oficina_palet') then return; end if;
   if v_desde is not null and r.fecha < v_desde then return; end if;
 
   v_pendiente := coalesce(r.cajas_entradas, 0)
@@ -1252,9 +1271,9 @@ begin
     select coalesce(r.cajas_entradas, 0)
          - coalesce((select sum(num_cajas) from palet_lineas where registro_id = r.id), 0)
     into v_libre
-    from registros r where r.id = v_item.registro_id and r.origen = 'bascula';
+    from registros r where r.id = v_item.registro_id and r.origen in ('bascula', 'oficina_palet');
     if v_libre is null then
-      raise exception 'Entrada % no encontrada (solo van en palets las de la báscula)', v_item.registro_id;
+      raise exception 'Entrada % no encontrada (solo van en palets las de la báscula y las guardadas con paletización)', v_item.registro_id;
     end if;
 
     v_falta := v_item.n - v_libre;
@@ -1435,7 +1454,7 @@ cross join (select public.cajas_por_palet() as cap, public.paletizado_desde() as
 left join palet_lineas l on l.registro_id = r.id
 left join palets p on p.id = l.palet_id
 where coalesce(r.cajas_entradas, 0) > 0
-  and r.origen = 'bascula'
+  and r.origen in ('bascula', 'oficina_palet')
   and (c.desde is null or r.fecha >= c.desde)
 group by r.id, c.cap;
 
@@ -1471,7 +1490,7 @@ as $$
     'en_camara', (
       select coalesce((select sum(r.cajas_entradas) from registros r
                        where r.cajas_entradas > 0
-                         and r.origen = 'bascula'
+                         and r.origen in ('bascula', 'oficina_palet')
                          and (c.desde is null or r.fecha >= c.desde)), 0)
            - coalesce((select sum(l.num_cajas)
                        from palet_lineas l
@@ -1479,7 +1498,7 @@ as $$
                        join registros r on r.id = l.registro_id
                        where (p.fecha_salida is not null or p.num_cajas >= c.cap)
                          and r.cajas_entradas > 0
-                         and r.origen = 'bascula'
+                         and r.origen in ('bascula', 'oficina_palet')
                          and (c.desde is null or r.fecha >= c.desde)), 0)
       from (select public.cajas_por_palet() as cap, public.paletizado_desde() as desde offset 0) c),
     -- Lo mismo que sum(sin_palet) de paletizado_entradas: cajas en la
@@ -1487,13 +1506,13 @@ as $$
     'sin_palet', (
       select coalesce((select sum(r.cajas_entradas) from registros r
                        where r.cajas_entradas > 0
-                         and r.origen = 'bascula'
+                         and r.origen in ('bascula', 'oficina_palet')
                          and (c.desde is null or r.fecha >= c.desde)), 0)
            - coalesce((select sum(l.num_cajas)
                        from palet_lineas l
                        join registros r on r.id = l.registro_id
                        where r.cajas_entradas > 0
-                         and r.origen = 'bascula'
+                         and r.origen in ('bascula', 'oficina_palet')
                          and (c.desde is null or r.fecha >= c.desde)), 0)
       from (select public.paletizado_desde() as desde offset 0) c),
     'palets', coalesce((
@@ -1503,6 +1522,7 @@ as $$
                'codigo', p.codigo,
                'num_cajas', p.num_cajas,
                'fecha_completo', p.fecha_completo,
+               'completado_en_bascula', p.completado_en_bascula,
                'lineas', coalesce((
                  select jsonb_agg(jsonb_build_object('nombre', a.nombre, 'codigo', a.codigo, 'cajas', x.cajas)
                                   order by x.primera)

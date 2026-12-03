@@ -241,3 +241,27 @@ test("registros do not save an edit when the settled check fails", async () => {
   assert.equal(updated, false);
   assert.match(harness.app.lastToast, /No se pudo comprobar/);
 });
+
+test("registros 'Guardar CON paletización' marks a new entry to go to the camera and pallets", async () => {
+  const harness = createRegistroSaveHarness("12");
+  await harness.form.listeners.get("submit")[0]({
+    preventDefault() {},
+    submitter: { dataset: { paletizar: "" }, disabled: false },
+  });
+  assert.equal(harness.inserted.origen, "oficina_palet");
+  assert.match(harness.app.lastToast, /paletizado/);
+
+  const normal = createRegistroSaveHarness("12");
+  await normal.form.listeners.get("submit")[0]({ preventDefault() {}, submitter: normal.button });
+  assert.equal("origen" in normal.inserted, false, "«Guardar» a secas no entra en la cámara");
+});
+
+test("registros 'Guardar CON paletización' needs boxes to palletize", async () => {
+  const harness = createRegistroSaveHarness("");
+  await harness.form.listeners.get("submit")[0]({
+    preventDefault() {},
+    submitter: { dataset: { paletizar: "" }, disabled: false },
+  });
+  assert.equal(harness.inserted, null);
+  assert.match(harness.app.lastToast, /cajas entradas/);
+});

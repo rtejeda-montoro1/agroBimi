@@ -1017,7 +1017,9 @@
   // imprime su etiqueta sin que nadie lo pida. La tablet recuerda qué
   // palets completos conoce; uno que no conocía y se ha completado hoy es
   // nuevo. Si un palet vuelve a «en progreso» (se anula una pesada) y se
-  // completa otra vez, su etiqueta vuelve a salir.
+  // completa otra vez, su etiqueta vuelve a salir. Los completados desde
+  // la oficina (completado_en_bascula = false) no: esos solo se imprimen
+  // al pulsar «Imprimir etiqueta».
   // soloAnotar: al entrar solo se apuntan los que ya hay, para no
   // imprimir de golpe los de antes.
   async function etiquetasDePaletsCompletados({ soloAnotar = false } = {}) {
@@ -1047,6 +1049,7 @@
     const hoy = diaLocal();
     const nuevos = completos
       .filter((p) => !primeraVez && !conocidos.includes(p.id) &&
+        p.completado_en_bascula !== false &&
         (pendientes.includes(p.id) || (!soloAnotar && p.fecha_completo === hoy)))
       .sort((a, b) => (a.secuencia ?? 0) - (b.secuencia ?? 0));
     const idsNuevos = new Set(nuevos.map((p) => p.id));

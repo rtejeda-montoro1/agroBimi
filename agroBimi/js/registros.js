@@ -199,7 +199,9 @@
           : "";
         const bascula = r.origen === "bascula"
           ? ' <span class="badge badge-mini" title="Apuntado desde la tablet de la báscula">⚖ Báscula</span>'
-          : "";
+          : r.origen === "oficina_palet"
+            ? ' <span class="badge badge-mini" title="Apuntado en la oficina con paletización: sus cajas van a la cámara">📦 Paletizado</span>'
+            : "";
 
         return `
         <tr${attrs}>
@@ -277,7 +279,11 @@
       // haya guardado y, si no es válido, queda el ciclo 1.
       App.$("ciclo").value = App.cicloValido(registro.ciclo) || "1";
       App.ponerCampana(App.$("campana_id"), registro.campana_id);
+      // «Guardar CON paletización» solo al dar de alta: un registro ya
+      // guardado no cambia de si va o no a la cámara.
+      App.$("btnGuardarConPalet").hidden = true;
     } else {
+      App.$("btnGuardarConPalet").hidden = false;
       App.$("modalRegistroTitulo").textContent = "Anadir registro";
       App.$("registroId").value = "";
       App.$("fecha").value = App.hoyISO();
@@ -322,7 +328,7 @@
     guardandoRegistro = true;
     if (boton) boton.disabled = true;
     try {
-      await guardarRegistroDatos();
+      await guardarRegistroDatos({ paletizar: Boolean(boton?.dataset && "paletizar" in boton.dataset) });
     } finally {
       guardandoRegistro = false;
       if (boton) boton.disabled = false;
@@ -368,7 +374,11 @@
     return true;
   }
 
-  async function guardarRegistroDatos() {
+  // paletizar: «Guardar CON paletización». El registro se marca con
+  // origen 'oficina_palet' y, como una pesada de la báscula, sus cajas
+  // entran en la cámara y la base de datos las reparte en palets
+  // (schema.sql, sección 16). Con «Guardar» a secas no entra en la cámara.
+  async function guardarRegistroDatos({ paletizar = false } = {}) {
 
     const id = App.$("registroId").value;
     const registro = { agricultor_id: App.state.agricultorAbierto.id };
@@ -403,6 +413,14 @@
     }
     registro.campana_id = parseInt(campanaSel, 10);
 
+    if (paletizar && !id) {
+      if (!(App.num(registro.cajas_entradas) > 0)) {
+        App.toast("Para paletizar, indica las cajas entradas.");
+        return;
+      }
+      registro.origen = "oficina_palet";
+    }
+
     if (id && !(await confirmarSiLiquidado(id, "modificas"))) return;
 
     let error;
@@ -418,7 +436,7 @@
     }
 
     App.cerrarModal(App.dom.modalRegistro);
-    App.toast(id ? "Registro actualizado" : "Registro anadido");
+    App.toast(id ? "Registro actualizado" : (registro.origen ? "Registro añadido y paletizado" : "Registro anadido"));
     App.state.agrupadoPorFactura = true; // reagrupa al añadir/editar facturas
     cargarRegistros();
   }
