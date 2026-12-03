@@ -434,7 +434,6 @@ body.bascula:not(.authed) .bascula-main { display: none; }
     break-before: page;
     page-break-before: always;
   }
-  .ticket-emisor { font-weight: 700; text-align: center; font-size: 11pt; }
   .ticket h1 {
     margin: 2mm 0 1mm;
     font-size: 12pt;
@@ -453,9 +452,10 @@ body.bascula:not(.authed) .bascula-main { display: none; }
     margin: 0 0 3mm;
   }
   /* Negro puro: la térmica no hace grises (los imita con puntos y se ven
-     desvaídos). Se distinguen del dato porque este va alineado a la derecha. */
+     desvaídos). Proveedor, cultivo y ciclo: el dato alineado a la
+     izquierda, en columna tras el título (petición del cliente). */
   .ticket-datos dt { color: #000; }
-  .ticket-datos dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+  .ticket-datos dd { margin: 0; text-align: left; overflow-wrap: anywhere; }
   /* Almacén receptor: el título en una fila y el nombre en la siguiente, a
      todo lo ancho, para que el nombre quepa sin bajar la letra. Con 7pt la
      térmica casi no marcaba los trazos; 9pt es el mínimo que sale nítido.
@@ -463,7 +463,12 @@ body.bascula:not(.authed) .bascula-main { display: none; }
      derecha) en vez de salirse del papel. Una raya debajo lo separa de los
      datos de la entrada. */
   .ticket-datos .ticket-receptor { grid-column: 1 / -1; font-size: 9pt; }
+  .ticket-datos dd.ticket-receptor { text-align: right; }
+  /* «Albarán de entrada», bajo la dirección del almacén. */
+  .ticket-datos .ticket-titulo { grid-column: 1 / -1; text-align: center; font-weight: 700; margin-top: 1mm; }
   .ticket-separador { grid-column: 1 / -1; border-top: .75pt solid #000; margin: .5mm 0; }
+  /* Bajo la dirección del almacén: una línea en blanco y la raya. */
+  .ticket-separador-hueco { margin-top: 4mm; }
   .ticket-cajas {
     display: flex;
     justify-content: space-between;

@@ -672,23 +672,29 @@
   // ------------------------------------------------------------------
   // paraEmpresa: el aviso «PENDIENTE DE ENVÍO» solo va en la copia de la
   // empresa; al agricultor no le aporta nada en su justificante.
-  // Textos del cliente: arriba «BIMI» y «Almacén Hortofrutícola»; el
-  // almacén receptor es el emisor de Ajustes (emisor_nombre).
+  // Textos del cliente: arriba «Almacén Hortofrutícola»; el almacén
+  // receptor es el emisor de Ajustes (emisor_nombre), con debajo la
+  // dirección que pidió el cliente (fija, no la de Ajustes) y el título
+  // «Albarán de entrada».
   // La fecha va debajo de las cajas. Sin referencia de la entrada: el
   // cliente no quiere entregarla.
+  const DIRECCION_ALMACEN = "Camino Chavarino, 1 AMBROZ (GRANADA)";
+
   function ticket(e, copia, paraEmpresa = false) {
     return `
       <div class="ticket">
-        <div class="ticket-emisor">BIMI</div>
         <h1>Almacén Hortofrutícola</h1>
 
         <dl class="ticket-datos">
           ${state.emisor ? `<dt class="ticket-receptor">Almacén receptor</dt>
             <dd class="ticket-receptor"><b>${escapar(state.emisor)}</b></dd>
-            <div class="ticket-separador"></div>` : ""}
+            <dd class="ticket-receptor">${DIRECCION_ALMACEN}</dd>
+            <div class="ticket-separador ticket-separador-hueco"></div>` : ""}
+          <dd class="ticket-titulo">Albarán de entrada</dd>
+          <div class="ticket-separador"></div>
           <dt>Proveedor</dt><dd><b>${escapar(e.nombre)}</b></dd>
-          <dt>Cultivo</dt><dd>Bimi</dd>
-          <dt>Ciclo</dt><dd>${escapar(e.ciclo)}</dd>
+          <dt>Cultivo</dt><dd><b>Bimi</b></dd>
+          <dt>Ciclo</dt><dd><b>${escapar(e.ciclo)}</b></dd>
         </dl>
 
         <div class="ticket-cajas">
