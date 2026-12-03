@@ -201,15 +201,11 @@
     const saldos = saldosFiltrados();
     const cuerpo = App.$("cuerpoCajas");
 
-    const pendiente = saldos.reduce((s, x) => s + x.pendiente, 0);
-    const importe = saldos.reduce((s, x) => s + x.importe, 0);
-    App.$("cajasTotalPendiente").textContent = App.fmtNum(pendiente);
-    App.$("cajasTotalImporte").textContent = App.fmtEuro(importe);
     App.$("btnExportCajas").disabled = saldos.length === 0;
     App.$("ordenCajasIcono").textContent = ICONOS_ORDEN_CAJAS[App.state.ordenCajas || "codigo"];
 
     cuerpo.innerHTML = saldos.length === 0
-      ? App.filaMensaje(8, "No hay movimientos de cajas con esos filtros.")
+      ? App.filaMensaje(7, "No hay movimientos de cajas con esos filtros.")
       : saldos.map((s) => {
           const a = App.agricultorPorId(s.agricultor_id);
           const clase = s.pendiente > 0 ? "descuadre" : (s.descuadre < 0 ? "descuadre-negativo" : "");
@@ -222,7 +218,6 @@
           <td class="col-num"><b>${App.fmtNum(s.descuadre)}</b></td>
           <td class="col-num">${App.fmtNum(s.cobradas)}</td>
           <td class="col-num"><b>${App.fmtNum(s.pendiente)}</b></td>
-          <td class="col-num">${s.pendiente > 0 ? App.fmtEuro(s.importe) : "—"}</td>
         </tr>`;
         }).join("");
 
@@ -250,7 +245,6 @@
         "Descuadre": s.descuadre,
         "Ya cobradas": s.cobradas,
         "Pendiente de cobro": s.pendiente,
-        "Importe a pagar": s.importe,
       };
     });
 

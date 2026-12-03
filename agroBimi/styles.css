@@ -925,7 +925,7 @@ button:disabled {
   /* Pegatina de 105 × 75 mm (apaisada): letra ajustada para que quepan
      unos 7 agricultores sin pasar a una segunda pegatina. */
   .etq-numero { font-size: 13pt; font-weight: 700; }
-  .etq-codigo { font-size: 8pt; color: #333; }
+  .etq-codigo { font-size: 8pt; font-weight: 700; color: #000; }
   .etq-tabla { width: 100%; border-collapse: collapse; font-size: 12pt; }
   /* Sin líneas entre agricultores, como la etiqueta a mano del cliente. */
   .etq-tabla td { padding: .8mm 1mm; }

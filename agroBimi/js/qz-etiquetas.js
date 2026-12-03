@@ -47,13 +47,13 @@ tarsPV2BwvZ7X8piFXBbCaI=
   // QZ dibuja la etiqueta aparte, sin las hojas de estilo de la página:
   // los estilos van dentro. Mismo diseño que la de la oficina (styles.css,
   // .etq), pero todo en negro y el código a 9 pt: la térmica no hace
-  // grises y a 8 pt casi no marca.
+  // grises y a 8 pt casi no marca. El código, en negrita: fino salía claro.
   const ESTILOS = `
     body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #000; }
     .etq-cabecera { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2mm; }
     .etq-numero { font-size: 13pt; font-weight: 700; }
     .etq-fecha { margin-left: 4mm; font-size: 13pt; font-weight: 700; }
-    .etq-codigo { font-size: 9pt; }
+    .etq-codigo { font-size: 9pt; font-weight: 700; }
     .etq-tabla { width: 100%; border-collapse: collapse; font-size: 12pt; }
     .etq-tabla td { padding: .8mm 1mm; }
     .etq-tabla .der { text-align: right; font-weight: 700; white-space: nowrap; }`;
