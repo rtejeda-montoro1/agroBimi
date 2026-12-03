@@ -25,6 +25,7 @@ function createRegistroSaveHarness(cajas) {
     traerTodo: async () => ({ data: [], error: null }),
     esFechaFutura: () => false,
     num: (value) => Number(value) || 0,
+    param: (clave) => app.parametros?.[clave] ?? "",
     spinner: () => "Cargando",
     botonCajas: () => "",
     formatearFecha: (value) => value || "—",
@@ -254,6 +255,17 @@ test("registros 'Guardar CON paletización' marks a new entry to go to the camer
   const normal = createRegistroSaveHarness("12");
   await normal.form.listeners.get("submit")[0]({ preventDefault() {}, submitter: normal.button });
   assert.equal("origen" in normal.inserted, false, "«Guardar» a secas no entra en la cámara");
+});
+
+test("registros 'Guardar CON paletización' refuses a date the database would not palletize", async () => {
+  const harness = createRegistroSaveHarness("12");
+  harness.app.parametros = { paletizado_desde: "2026-03-10" }; // la fecha del harness es el 01/03
+  await harness.form.listeners.get("submit")[0]({
+    preventDefault() {},
+    submitter: { dataset: { paletizar: "" }, disabled: false },
+  });
+  assert.equal(harness.inserted, null);
+  assert.match(harness.app.lastToast, /Paletizar pesadas desde/);
 });
 
 test("registros 'Guardar CON paletización' needs boxes to palletize", async () => {

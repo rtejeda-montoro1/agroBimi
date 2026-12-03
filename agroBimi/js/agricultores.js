@@ -119,7 +119,7 @@
     if (agricultores.length === 0) {
       const buscar = App.$("buscarAgricultor").value.trim();
       App.dom.listaAgricultores.innerHTML = `<div class="empty">${
-        buscar ? "No hay agricultores que coincidan con la busqueda." : "Todavia no hay agricultores. Pulsa + Anadir agricultor."
+        buscar ? "No hay agricultores que coincidan con la búsqueda." : "Todavía no hay agricultores. Pulsa + Añadir agricultor."
       }</div>`;
     } else {
       App.dom.listaAgricultores.innerHTML = agricultores.map((a) => `
@@ -151,7 +151,7 @@
       });
       campoCodigo.hidden = false;
     } else {
-      App.$("modalAgricultorTitulo").textContent = "Anadir agricultor";
+      App.$("modalAgricultorTitulo").textContent = "Añadir agricultor";
       App.$("agricultorId").value = "";
       campoCodigo.hidden = true;
     }
@@ -286,7 +286,7 @@
     }
 
     App.cerrarModal(App.dom.modalAgricultor);
-    App.toast(id ? "Agricultor actualizado" : "Agricultor anadido");
+    App.toast(id ? "Agricultor actualizado" : "Agricultor añadido");
     cargarAgricultores();
     // La lista de los desplegables no se refresca sola si hay una búsqueda
     // escrita en el buscador: la forzamos.

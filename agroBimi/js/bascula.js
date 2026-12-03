@@ -652,8 +652,11 @@
     clearTimeout(temporizadorAviso);
     const recientes = enCurso.filter((p) => !sinRed && edad(p) < AVISO_SIN_ENVIAR_MS);
     if (recientes.length) {
+      // Acotado: con el reloj de la tablet adelantado la «edad» sale
+      // negativa y la espera, enorme (setTimeout la desborda y salta al
+      // instante, en bucle).
       const falta = AVISO_SIN_ENVIAR_MS - Math.max(...recientes.map(edad));
-      temporizadorAviso = setTimeout(pintarAvisoHistorico, falta + 50);
+      temporizadorAviso = setTimeout(pintarAvisoHistorico, Math.min(falta, AVISO_SIN_ENVIAR_MS) + 50);
     }
     const aviso = $("historicoAviso");
     aviso.hidden = !rechazadas && !sinEnviar;
@@ -668,6 +671,8 @@
   function abrirHistorico(abrir = !$("historico").classList.contains("abierto")) {
     $("historico").classList.toggle("abierto", abrir);
     $("historicoFondo").hidden = !abrir;
+    // Cerrado, sus botones no se alcanzan con el tabulador.
+    $("historicoPanel").inert = !abrir;
     $("btnHistorico").setAttribute?.("aria-expanded", String(abrir));
   }
 

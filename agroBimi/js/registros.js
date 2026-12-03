@@ -284,7 +284,7 @@
       App.$("btnGuardarConPalet").hidden = true;
     } else {
       App.$("btnGuardarConPalet").hidden = false;
-      App.$("modalRegistroTitulo").textContent = "Anadir registro";
+      App.$("modalRegistroTitulo").textContent = "Añadir registro";
       App.$("registroId").value = "";
       App.$("fecha").value = App.hoyISO();
       App.$("ciclo").value = "1";
@@ -418,6 +418,13 @@
         App.toast("Para paletizar, indica las cajas entradas.");
         return;
       }
+      // La base de datos no paletiza lo anterior a «Paletizar pesadas
+      // desde» (Ajustes): se guardaría sin entrar en la cámara.
+      const desde = App.param("paletizado_desde");
+      if (desde && registro.fecha && registro.fecha < desde) {
+        App.toast(`No se puede paletizar: la fecha es anterior a «Paletizar pesadas desde» (${App.formatearFecha(desde)}, en Ajustes). Usa «Guardar».`);
+        return;
+      }
       registro.origen = "oficina_palet";
     }
 
@@ -436,7 +443,7 @@
     }
 
     App.cerrarModal(App.dom.modalRegistro);
-    App.toast(id ? "Registro actualizado" : (registro.origen ? "Registro añadido y paletizado" : "Registro anadido"));
+    App.toast(id ? "Registro actualizado" : (registro.origen ? "Registro añadido y paletizado" : "Registro añadido"));
     App.state.agrupadoPorFactura = true; // reagrupa al añadir/editar facturas
     cargarRegistros();
   }
