@@ -140,11 +140,11 @@
 
   async function cargarCajas() {
     const cuerpo = App.$("cuerpoCajas");
-    cuerpo.innerHTML = App.spinnerFila(8, "Calculando saldos de cajas...");
+    cuerpo.innerHTML = App.spinnerFila(7, "Calculando saldos de cajas...");
 
     const datos = await traerDatosCajas();
     if (!datos) {
-      cuerpo.innerHTML = App.filaMensaje(8, "No se pudieron calcular los saldos de cajas.", "error");
+      cuerpo.innerHTML = App.filaMensaje(7, "No se pudieron calcular los saldos de cajas.", "error");
       return;
     }
 

@@ -660,7 +660,9 @@
     }
     const aviso = $("historicoAviso");
     aviso.hidden = !rechazadas && !sinEnviar;
-    aviso.textContent = rechazadas || sinEnviar || "";
+    // Rojo si hay alguna rechazada, pero el número las cuenta todas: en la
+    // tablet no hay ratón para ver el detalle (title).
+    aviso.textContent = rechazadas + sinEnviar || "";
     aviso.title = rechazadas
       ? `${rechazadas} sin poder guardar${sinEnviar ? ` y ${sinEnviar} sin enviar` : ""}`
       : `${sinEnviar} sin enviar`;
@@ -732,9 +734,9 @@
 
         <dl class="ticket-datos">
           ${state.emisor ? `<dt class="ticket-receptor">Almacén receptor</dt>
-            <dd class="ticket-receptor"><b>${escapar(state.emisor)}</b></dd>
-            <dd class="ticket-receptor">${DIRECCION_ALMACEN}</dd>
-            <div class="ticket-separador ticket-separador-hueco"></div>` : ""}
+            <dd class="ticket-receptor"><b>${escapar(state.emisor)}</b></dd>` : ""}
+          <dd class="ticket-receptor">${DIRECCION_ALMACEN}</dd>
+          <div class="ticket-separador ticket-separador-hueco"></div>
           <dd class="ticket-titulo">Albarán de entrada</dd>
           <div class="ticket-separador"></div>
           <dt>Proveedor</dt><dd><b>${escapar(e.nombre)}</b></dd>
@@ -1387,6 +1389,7 @@
     temporizadores = [];
 
     if (!session) {
+      abrirHistorico(false);
       state.cargado = false;
       state.elegido = null;
       state.palets = null;
@@ -1514,9 +1517,13 @@
     document.addEventListener("keydown", (e) => {
       if (!document.body.classList.contains("authed")) return;
       if (e.target.matches("input, select, textarea")) return;
-      if (e.key === "Escape" && $("historico").classList.contains("abierto")) {
-        abrirHistorico(false);
-        e.preventDefault();
+      // Con el histórico abierto el teclado no escribe en las cajas de
+      // detrás (no se ven): solo Escape, para cerrarlo.
+      if ($("historico").classList.contains("abierto")) {
+        if (e.key === "Escape") {
+          abrirHistorico(false);
+          e.preventDefault();
+        }
         return;
       }
       if (/^\d$/.test(e.key)) pulsarTecla(e.key);
