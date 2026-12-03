@@ -241,6 +241,13 @@ Junto a la báscula hay una tablet (u ordenador) con la página
 abierta: no se cierra a los 20 minutos ni al apagar la pantalla. Conviene
 añadirla a la pantalla de inicio de la tablet.
 
+**La pantalla:** a la izquierda **«Albarán de entrada»** (agricultor, ciclo
+y cajas) y a la derecha **«Palets»**. Lo apuntado en el día está en el
+**«Histórico diario»**: pulsa la pestaña azul del borde derecho y se
+despliega; se cierra con ✕, con la misma pestaña o tocando fuera. Si hay
+entradas sin enviar (naranja) o que no se han podido guardar (rojo), la
+pestaña lo avisa con un número.
+
 **Apuntar una entrada:**
 
 1. Arriba, comprueba la **campaña** (se queda recordada en la tablet).
@@ -258,7 +265,7 @@ añadirla a la pantalla de inicio de la tablet.
    - **«✕ Registrar sin paletización»** (rojo): las cajas entran en la
      cámara pero **no se meten en ningún palet**. En la oficina salen en el
      aviso rojo de «📦 Stock en cámara» para meterlas a mano en un palet. En
-     la lista **Hoy** salen marcadas «sin palet».
+     el **Histórico diario** salen marcadas «sin palet».
    - **«🖨 Registrar e imprimir»**: como «Registrar», y además imprime el
      justificante para que firme el agricultor.
 
@@ -271,7 +278,7 @@ impresora de tickets, dos tickets seguidos, sin cortar nada): la 1 es la
 «Copia para el agricultor» y la 2 la «Copia para la empresa». Cada una lleva
 el nombre del agricultor, el ciclo, las cajas entradas, las cajas vacías
 retiradas, la fecha y hora, y el hueco para la firma. Para volver a
-imprimir uno, pulsa 🖨 en su línea de la columna **Hoy**. Si se guarda como
+imprimir uno, pulsa 🖨 en su línea del **Histórico diario**. Si se guarda como
 PDF, el archivo ya se llama con el agricultor, la fecha y la hora (por
 ejemplo «Justificante José Pérez 2026-10-08 10.32.pdf»). La primera vez,
 en el diálogo de impresión elige la impresora y que se recuerde.
@@ -292,7 +299,7 @@ reloj): si no lo está, sale un aviso; ábrelo y la tablet la vuelve a
 intentar sola cada minuto (o imprímela con el botón). Desde la oficina se siguen pudiendo imprimir en **📦 Stock en cámara**.
 
 **Si se va la red:** se puede seguir apuntando (e imprimiendo) igual. Arriba
-sale un aviso naranja y las entradas aparecen en **Hoy** como
+sale un aviso naranja y las entradas aparecen en el **Histórico diario** como
 «⏳ pendiente de envío». Al volver la conexión se envían solas, sin hacer
 nada. Mientras haya pendientes, **no cierres la sesión ni borres los datos
 del navegador** de la tablet: es donde están guardadas. Si alguna entrada
@@ -302,7 +309,7 @@ con «Reintentar» y «Descartar».
 Si por error se apunta lo mismo dos veces seguidas al mismo agricultor, la
 tablet pregunta antes de guardar.
 
-**Corregir:** en la columna **Hoy** está todo lo apuntado en el día, con
+**Corregir:** en el **Histórico diario** está todo lo apuntado en el día, con
 «Anular» en cada línea. Solo se puede anular lo del mismo día y que no esté
 liquidado; lo demás se corrige desde la oficina, en la ficha del agricultor,
 donde esos registros salen marcados con **⚖ Báscula**.
@@ -311,7 +318,7 @@ donde esos registros salen marcados con **⚖ Báscula**.
 misma campaña y el mismo ciclo, se **suman en un único registro**. Por
 ejemplo, si el 21/10 un agricultor pasa 10 cajas (ciclo 1) y dos horas
 después 26, en la oficina se ve un solo registro del 21/10 con 36 cajas. En
-la tablet, la columna **Hoy** sigue enseñando cada entrada por separado (con
+la tablet, el **Histórico diario** sigue enseñando cada entrada por separado (con
 su hora y su justificante); «Anular» en una de ellas la resta del total del
 día. Si el registro del día ya está liquidado, lo siguiente que se pese ese
 día abre un registro nuevo.

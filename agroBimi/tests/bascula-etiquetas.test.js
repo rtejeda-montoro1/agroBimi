@@ -29,7 +29,7 @@ async function cargarBascula({ almacen, palets, qz, alRegistrar = () => {} }) {
       if (nombre === "bascula_palets") return { data: { cajas_por_palet: 60, palets: palets() }, error: null };
       if (nombre === "bascula_campanas") return { data: [{ id: 1, nombre: "26/27" }], error: null };
       if (nombre === "bascula_emisor") return { data: "", error: null };
-      if (nombre === "bascula_registrar") { alRegistrar(); return { data: 7, error: null }; }
+      if (nombre === "bascula_registrar") return (await alRegistrar()) || { data: 7, error: null };
       return { data: [], error: null };
     },
   };
@@ -178,4 +178,42 @@ test("bascula does not print by itself the label of a pallet completed from the 
   assert.match(impresas[0].html, /P-10/);
   assert.deepEqual(leer(almacen, "bascula_palets_completos").sort(), [10, 9].sort(), "el 9 se da por conocido");
   assert.deepEqual(leer(almacen, "bascula_etiquetas_pendientes"), []);
+});
+
+test("bascula daily history opens from its side tab and closes with ✕ or the backdrop", async () => {
+  const b = await cargarBascula({ almacen: new Map(), palets: () => [], qz: async () => {} });
+  const historico = b.$("historico");
+  assert.equal(historico.classList.contains("abierto"), false, "cerrado al entrar");
+  assert.equal(b.$("historicoAviso").hidden, true, "sin pendientes no avisa");
+
+  b.$("btnHistorico").dispatch("click");
+  assert.equal(historico.classList.contains("abierto"), true);
+  assert.equal(b.$("historicoFondo").hidden, false);
+
+  b.$("historicoFondo").dispatch("click");
+  assert.equal(historico.classList.contains("abierto"), false);
+  assert.equal(b.$("historicoFondo").hidden, true);
+
+  b.$("btnHistorico").dispatch("click");
+  b.$("btnCerrarHistorico").dispatch("click");
+  assert.equal(historico.classList.contains("abierto"), false);
+});
+
+test("bascula history tab warns about an unsent entry only when it gets stuck, not while it is being sent", async () => {
+  // El envío no termina nunca: la entrada sigue en la cola.
+  const colgado = () => new Promise(() => {});
+
+  const reciente = await cargarBascula({
+    almacen: new Map([["bascula_pendientes", JSON.stringify([pesadaPendiente])]]),
+    palets: () => [], qz: async () => {}, alRegistrar: colgado,
+  });
+  assert.equal(reciente.$("historicoAviso").hidden, true, "recién apuntada: sin aviso");
+
+  const vieja = { ...pesadaPendiente, pesada_en: new Date(Date.now() - 60 * 1000).toISOString() };
+  const atascada = await cargarBascula({
+    almacen: new Map([["bascula_pendientes", JSON.stringify([vieja])]]),
+    palets: () => [], qz: async () => {}, alRegistrar: colgado,
+  });
+  assert.equal(atascada.$("historicoAviso").hidden, false, "un minuto sin enviarse: avisa");
+  assert.equal(atascada.$("historicoAviso").textContent, 1);
 });

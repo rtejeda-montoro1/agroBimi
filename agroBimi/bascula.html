@@ -52,9 +52,9 @@
   <div class="bascula-aviso" id="avisoRed" hidden></div>
 
   <main class="bascula-main">
-    <!-- 1) Agricultor, ciclo y cajas -->
+    <!-- 1) Albarán de entrada: agricultor, ciclo y cajas -->
     <section class="bascula-panel" id="panelEntrada">
-      <div class="bascula-paso">Agricultor, ciclo y cajas</div>
+      <div class="bascula-paso">Albarán de entrada</div>
 
       <!-- Sin agricultor elegido (o al pulsar «Cambiar»): buscador. -->
       <div class="agri-buscador" id="agriBuscador">
@@ -108,16 +108,7 @@
       </div>
     </section>
 
-    <!-- 2) Lo apuntado hoy -->
-    <section class="bascula-panel bascula-hoy">
-      <div class="bascula-paso">
-        Hoy
-        <span class="hoy-total" id="hoyTotal"></span>
-      </div>
-      <ul class="hoy-lista" id="hoyLista"></ul>
-    </section>
-
-    <!-- 3) Palets (solo lectura), a la derecha -->
+    <!-- 2) Palets (solo lectura), a la derecha -->
     <section class="bascula-panel bascula-palets" id="vistaPalets">
       <div class="bascula-paso">
         Palets
@@ -134,6 +125,26 @@
       <div class="palets-lista" id="listaPalets"></div>
     </section>
   </main>
+
+  <!-- 3) Histórico diario: lo apuntado hoy, en un panel que sale por la
+       derecha al pulsar su pestaña (para anular una pesada o imprimir un
+       justificante olvidado). -->
+  <div class="historico-fondo" id="historicoFondo" hidden></div>
+  <aside class="historico" id="historico">
+    <button type="button" class="historico-pestana" id="btnHistorico"
+            aria-expanded="false" aria-controls="historicoPanel" title="Ver lo apuntado hoy">
+      <span>Histórico diario</span>
+      <b class="historico-aviso" id="historicoAviso" hidden></b>
+    </button>
+    <section class="bascula-panel bascula-hoy" id="historicoPanel" aria-label="Histórico diario">
+      <div class="bascula-paso">
+        Histórico diario
+        <span class="hoy-total" id="hoyTotal"></span>
+        <button type="button" class="btn-ghost historico-cerrar" id="btnCerrarHistorico" aria-label="Cerrar el histórico diario">✕</button>
+      </div>
+      <ul class="hoy-lista" id="hoyLista"></ul>
+    </section>
+  </aside>
 
   <div class="toast" id="toast"></div>
 

@@ -7,7 +7,9 @@
 
 body.bascula { min-height: 100vh; }
 body.bascula:not(.authed) .bascula-cab,
-body.bascula:not(.authed) .bascula-main { display: none; }
+body.bascula:not(.authed) .bascula-main,
+body.bascula:not(.authed) .historico,
+body.bascula:not(.authed) .historico-fondo { display: none; }
 
 /* ---- Cabecera ---- */
 .bascula-cab {
@@ -52,15 +54,17 @@ body.bascula:not(.authed) .bascula-main { display: none; }
 }
 
 /* ---- Distribución ----
-   Pensada para una Surface 3 en horizontal (unos 1280 × 850): tres
-   columnas a toda la altura de la pantalla (entrada | hoy | palets) y,
-   si algo no cabe, se desplaza solo esa columna, no la página. En
-   pantallas estrechas o bajas, todo apilado. */
+   Pensada para una Surface 3 en horizontal (unos 1280 × 850): dos
+   columnas a toda la altura de la pantalla (albarán de entrada | palets)
+   y, si algo no cabe, se desplaza solo esa columna, no la página. En
+   pantallas estrechas o bajas, todo apilado. El histórico diario no
+   ocupa columna: sale por la derecha al pulsar su pestaña. A la derecha
+   se deja sitio para la pestaña. */
 .bascula-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  padding: 12px 14px;
+  padding: 12px 54px 12px 14px;
   align-items: start;
 }
 @media screen and (min-width: 1000px) and (min-height: 600px) {
@@ -76,15 +80,83 @@ body.bascula:not(.authed) .bascula-main { display: none; }
   .bascula-main {
     flex: 1 1 auto;
     min-height: 0;
-    grid-template-columns: minmax(340px, 1fr) minmax(0, .8fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(340px, 1fr) minmax(0, 1.3fr);
     grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
   }
   .bascula-main > .bascula-panel { min-height: 0; overflow-y: auto; }
-  /* Hoy y palets: la cabecera fija y la lista se desplaza. */
-  .bascula-hoy, .bascula-palets { display: flex; flex-direction: column; overflow: hidden; }
-  .hoy-lista, .palets-lista { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+  /* Palets: la cabecera fija y la lista se desplaza. */
+  .bascula-palets { display: flex; flex-direction: column; overflow: hidden; }
+  .palets-lista { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
 }
+
+/* ---- Histórico diario: panel lateral ----
+   Cerrado solo se ve la pestaña vertical pegada al borde derecho; al
+   pulsarla el panel entra desde la derecha (la pestaña va con él) sobre
+   lo demás, con un fondo oscuro detrás. Se cierra con la pestaña, con ✕,
+   tocando el fondo o con Escape. */
+.historico {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  width: min(480px, calc(100vw - 48px));
+  transform: translateX(100%);
+  transition: transform .2s ease;
+}
+.historico.abierto { transform: none; }
+.historico-pestana {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 44px;
+  padding: 16px 0;
+  background: var(--primary);
+  color: #fff;
+  border-radius: 12px 0 0 12px;
+  box-shadow: var(--shadow);
+  font-weight: 800;
+  font-size: .95rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  touch-action: manipulation;
+}
+.historico-pestana span { writing-mode: vertical-rl; transform: rotate(180deg); }
+/* Aviso en la pestaña: entradas sin enviar (naranja) o rechazadas (rojo). */
+.historico-aviso {
+  min-width: 26px;
+  padding: 3px 6px;
+  border-radius: 13px;
+  background: #d97706;
+  font-size: .85rem;
+  letter-spacing: 0;
+}
+.historico-aviso.grave { background: var(--danger); }
+.historico-aviso[hidden] { display: none; }
+.historico .bascula-hoy {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0;
+  border-right: none;
+}
+.historico .hoy-lista { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+.historico .bascula-paso { align-items: center; }
+.historico-cerrar { padding: 6px 12px; font-size: 1.1rem; }
+.historico-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  background: rgba(0, 0, 0, .35);
+}
+.historico-fondo[hidden] { display: none; }
 
 .bascula-panel {
   background: var(--card);
@@ -254,8 +326,8 @@ body.bascula:not(.authed) .bascula-main { display: none; }
 .btn-registrar-sin-palet { background: var(--danger); }
 .btn-registrar-imp { background: var(--primary); }
 
-/* ---- Hoy ---- */
-.hoy-total { text-transform: none; letter-spacing: 0; color: var(--text); }
+/* ---- Histórico diario (lo apuntado hoy) ---- */
+.hoy-total { text-transform: none; letter-spacing: 0; color: var(--text); flex: 1 1 auto; text-align: right; }
 .hoy-lista {
   list-style: none;
   margin: 0;

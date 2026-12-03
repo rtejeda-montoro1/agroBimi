@@ -630,6 +630,45 @@
     $("hoyLista").innerHTML = lista.length || extra
       ? lista.map(lineaHoy).join("") + extra
       : '<li class="empty">Todavía no se ha apuntado nada hoy.</li>';
+    pintarAvisoHistorico();
+  }
+
+  // Con el histórico cerrado, la pestaña avisa de lo que hay que mirar:
+  // entradas rechazadas (rojo) o atascadas sin enviar (naranja). Con red,
+  // cada entrada está pendiente menos de un segundo, lo que tarda en
+  // enviarse: avisar de eso solo despista. El naranja sale sin conexión o
+  // si una entrada lleva más de AVISO_SIN_ENVIAR_MS sin llegar.
+  const AVISO_SIN_ENVIAR_MS = 10 * 1000;
+  let temporizadorAviso = null;
+
+  function pintarAvisoHistorico() {
+    const rechazadas = state.pendientes.filter((p) => p.error).length;
+    const sinRed = state.sinRed || !navigator.onLine;
+    const ahora = Date.now();
+    const enCurso = state.pendientes.filter((p) => !p.error);
+    const edad = (p) => ahora - (Date.parse(p.pesada_en) || ahora);
+    const sinEnviar = enCurso.filter((p) => sinRed || edad(p) >= AVISO_SIN_ENVIAR_MS).length;
+    // Si alguna aún está dentro del margen, se vuelve a mirar cuando lo pase.
+    clearTimeout(temporizadorAviso);
+    const recientes = enCurso.filter((p) => !sinRed && edad(p) < AVISO_SIN_ENVIAR_MS);
+    if (recientes.length) {
+      const falta = AVISO_SIN_ENVIAR_MS - Math.max(...recientes.map(edad));
+      temporizadorAviso = setTimeout(pintarAvisoHistorico, falta + 50);
+    }
+    const aviso = $("historicoAviso");
+    aviso.hidden = !rechazadas && !sinEnviar;
+    aviso.textContent = rechazadas || sinEnviar || "";
+    aviso.title = rechazadas
+      ? `${rechazadas} sin poder guardar${sinEnviar ? ` y ${sinEnviar} sin enviar` : ""}`
+      : `${sinEnviar} sin enviar`;
+    aviso.classList.toggle("grave", rechazadas > 0);
+  }
+
+  // Histórico diario: panel lateral que se abre con su pestaña.
+  function abrirHistorico(abrir = !$("historico").classList.contains("abierto")) {
+    $("historico").classList.toggle("abierto", abrir);
+    $("historicoFondo").hidden = !abrir;
+    $("btnHistorico").setAttribute?.("aria-expanded", String(abrir));
   }
 
   function pintarFecha() {
@@ -641,6 +680,7 @@
     const rechazadas = state.pendientes.length - n;
     const sinRed = state.sinRed || !navigator.onLine;
 
+    pintarAvisoHistorico();
     const el = $("estadoRed");
     el.classList.toggle("sin-red", sinRed);
     el.textContent = state.enviando
@@ -659,7 +699,7 @@
         : "Sin conexión. Puedes seguir apuntando: las entradas se guardan en la tablet y se envían solas al volver la red.");
     }
     if (rechazadas) {
-      avisos.push(`⚠ ${rechazadas} ${rechazadas === 1 ? "entrada no se ha podido guardar" : "entradas no se han podido guardar"}: revísalas en la lista de hoy.`);
+      avisos.push(`⚠ ${rechazadas} ${rechazadas === 1 ? "entrada no se ha podido guardar" : "entradas no se han podido guardar"}: revísalas en el histórico diario.`);
     }
     const aviso = $("avisoRed");
     aviso.hidden = !avisos.length;
@@ -1231,7 +1271,7 @@
       if (estado === "rechazada") {
         const p = leerCola().find((x) => x.uuid === entrada.uuid);
         alert(`No se ha impreso el justificante: la oficina no ha aceptado la entrada de ${entrada.nombre}.\n\n` +
-          `${p?.error || ""}\n\nRevísala en la lista de hoy.`);
+          `${p?.error || ""}\n\nRevísala en el histórico diario.`);
         return null;
       }
       return justificanteParaImprimir({ ...entrada, creado: entrada.pesada_en, pendiente: estado !== "enviada" });
@@ -1469,6 +1509,11 @@
     document.addEventListener("keydown", (e) => {
       if (!document.body.classList.contains("authed")) return;
       if (e.target.matches("input, select, textarea")) return;
+      if (e.key === "Escape" && $("historico").classList.contains("abierto")) {
+        abrirHistorico(false);
+        e.preventDefault();
+        return;
+      }
       if (/^\d$/.test(e.key)) pulsarTecla(e.key);
       else if (e.key === "Backspace") pulsarTecla("⌫");
       else if (e.key === "Escape") pulsarTecla("C");
@@ -1485,6 +1530,10 @@
     $("btnRegistrar").addEventListener("click", () => registrar());
     $("btnRegistrarSinPalet").addEventListener("click", () => registrar({ paletizar: false }));
     $("btnRegistrarImprimir").addEventListener("click", () => registrar({ imprimir: true }));
+
+    $("btnHistorico").addEventListener("click", () => abrirHistorico());
+    $("btnCerrarHistorico").addEventListener("click", () => abrirHistorico(false));
+    $("historicoFondo").addEventListener("click", () => abrirHistorico(false));
 
     $("hoyLista").addEventListener("click", (e) => {
       const b = e.target.closest("button");
