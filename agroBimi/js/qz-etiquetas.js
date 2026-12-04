@@ -115,7 +115,10 @@ tarsPV2BwvZ7X8piFXBbCaI=
         try {
           Promise.resolve(window.qz?.websocket?.disconnect?.()).catch(() => {});
         } catch { /* ya estaba cerrada */ }
-        reject(falla("QZ Tray no responde. Comprueba que está abierto y que la impresora de etiquetas está encendida, y vuelve a imprimir la etiqueta."));
+        // sinRespuesta: el trabajo pudo llegar a la impresora; quien llama
+        // no lo reintenta solo.
+        reject(Object.assign(falla("QZ Tray no responde. Comprueba que está abierto y que la impresora de etiquetas está encendida, y vuelve a imprimir la etiqueta."),
+          { sinRespuesta: true }));
       }, limite);
     });
     return Promise.race([imprimirSinLimite(etiqueta, db), tiempo])

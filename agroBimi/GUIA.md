@@ -105,7 +105,9 @@ todavía no se le han pagado, y calcula:
 4. Decide si descuentas las cajas no devueltas y los kg de descuento (el
    campo «Descuento (kg)» de cada registro).
    Las cajas vacías no devueltas vienen **sin marcar**: se suelen descontar
-   en la liquidación de final de campaña.
+   en la liquidación de final de campaña. Los kg de descuento vienen
+   **marcados**, también al editar un borrador; si los desmarcas y hay kg
+   de descuento en los registros, el cálculo te avisa en rojo.
 5. Si hay que añadir algo (anticipo, portes...), rellena el
    **concepto libre**. Con precio negativo se descuenta.
 6. Pulsa «🧮 Calcular»: aparecen las líneas, los totales y cuántos registros
@@ -305,6 +307,9 @@ nada. Mientras haya pendientes, **no cierres la sesión ni borres los datos
 del navegador** de la tablet: es donde están guardadas. Si alguna entrada
 no se puede guardar (por ejemplo, la tablet tiene mal la hora), sale en rojo
 con «Reintentar» y «Descartar».
+
+La tablet guarda además una copia de la página: si se recarga o se enciende
+sin red, la báscula abre igual (basta con haberla abierto una vez con red).
 
 Si por error se apunta lo mismo dos veces seguidas al mismo agricultor, la
 tablet pregunta antes de guardar.

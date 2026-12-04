@@ -781,9 +781,13 @@ begin
   if not found then return false; end if;
 
   -- ¿De qué palets saldrían sus cajas? Si es la última pesada del registro,
-  -- se borra el registro y salen todas.
+  -- se borra el registro y salen todas. Pero solo si la oficina no le ha
+  -- puesto más cajas (entradas o vacías) que las de esta pesada: entonces
+  -- se restan las de la pesada y el registro se queda con lo de la oficina.
   v_ultima := not exists (select 1 from bascula_pesadas
-                          where registro_id = r.id and id <> bp.id);
+                          where registro_id = r.id and id <> bp.id)
+              and coalesce(r.cajas_entradas, 0) <= bp.cajas
+              and coalesce(r.cajas_vacias_retiradas, 0) <= bp.vacias;
   v_codigos := public.palets_completos_afectados(r.id,
     case when v_ultima then 0 else greatest(coalesce(r.cajas_entradas, 0) - bp.cajas, 0) end);
   if v_codigos is not null and not coalesce(p_forzar, false) then
@@ -845,23 +849,68 @@ end $$;
 -- ---------------------------------------------------------------------
 -- Ajustes y numeración
 -- ---------------------------------------------------------------------
+-- Un valor mal escrito en Ajustes («60 cajas», «6,5», una fecha que no
+-- existe) no puede romper el registro de pesadas: si no se entiende, vale
+-- lo de por defecto. Además, parametros_validar no deja guardarlo.
 create or replace function public.cajas_por_palet()
 returns integer
 language sql
 stable
 as $$
   select coalesce(
-    (select nullif(trim(valor), '')::integer from parametros where clave = 'cajas_por_palet'),
+    (select case when trim(valor) ~ '^[0-9]{1,6}$' then nullif(trim(valor)::integer, 0) end
+     from parametros where clave = 'cajas_por_palet'),
     60);
 $$;
 
 create or replace function public.paletizado_desde()
 returns date
-language sql
+language plpgsql
 stable
+set search_path = public
 as $$
-  select nullif(trim(valor), '')::date from parametros where clave = 'paletizado_desde';
+declare
+  v text;
+begin
+  select nullif(trim(valor), '') into v from parametros where clave = 'paletizado_desde';
+  if v is null or v !~ '^\d{4}-\d{2}-\d{2}$' then return null; end if;
+  return v::date;
+exception when others then
+  return null;
+end;
 $$;
+
+-- Los ajustes que usan la báscula y los palets se comprueban al guardar,
+-- con un mensaje que se entienda en la pantalla de Ajustes.
+create or replace function public.parametros_validar_trg()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v text := nullif(trim(new.valor), '');
+begin
+  if new.clave = 'cajas_por_palet' and v is not null
+     and (case when v ~ '^[0-9]{1,6}$' then v::integer < 1 else true end) then
+    raise exception '«Cajas por palet» tiene que ser un número entero mayor que 0 (ahora: %).', new.valor;
+  end if;
+  if new.clave = 'paletizado_desde' and v is not null then
+    begin
+      if v !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'formato'; end if;
+      perform v::date;
+    exception when others then
+      raise exception '«Paletizar pesadas desde» no es una fecha válida (ahora: %).', new.valor;
+    end;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists parametros_validar on parametros;
+create trigger parametros_validar
+  before insert or update of valor on parametros
+  for each row
+  execute function public.parametros_validar_trg();
 
 -- Número de documento: serie, guion y secuencia rellena con ceros
 -- (P-000123, ALB-0001). Si la secuencia tiene más cifras que el ancho

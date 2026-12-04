@@ -145,7 +145,13 @@ test("bascula reports a print error and continues with the next queued job", asy
   const clickImprimir = () => lista.dispatch("click", {
     target: { closest: () => ({ dataset: { imprimir: "entry-1" } }) },
   });
+  // Dos toques seguidos: el segundo no encola otra copia.
   clickImprimir();
+  clickImprimir();
+  assert.match(getElement("toast").textContent, /Ya se está imprimiendo el justificante/);
+  await flush();
+  assert.equal(printCalls, 1);
+  // Tras fallar el primero, se puede volver a pedir y la cola sigue.
   clickImprimir();
   await flush();
 

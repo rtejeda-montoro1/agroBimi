@@ -114,9 +114,14 @@
     return App.state.liquidacionesActuales.find((x) => String(x.id) === String(id));
   }
 
+  // La línea de bimi lleva kg (cajas × kg por caja); las de antes de pagar
+  // por kg (sin kg_por_caja) llevan cajas.
   function cajasDeLiquidacion(l) {
     const linea = (l.liquidacion_lineas || []).find((x) => x.tipo === "bimi");
-    return linea ? App.num(linea.cantidad) : 0;
+    if (!linea) return 0;
+    return l.kg_por_caja
+      ? App.redondear(App.num(linea.cantidad) / App.num(l.kg_por_caja))
+      : App.num(linea.cantidad);
   }
 
   function pintarLiquidaciones() {
@@ -186,9 +191,14 @@
       // editar se respeta si esta liquidación ya las llevaba.
       const lineasGuardadas = liquidacion.liquidacion_lineas || [];
       App.$("liqIncluirCajas").checked = lineasGuardadas.some((l) => l.tipo === "cajas_perdidas");
-      // Igual con el descuento y la línea libre (anticipos, etc.): si no se
-      // recuperan aquí, al recalcular y guardar desaparecerían del borrador.
-      App.$("liqIncluirDescuento").checked = lineasGuardadas.some((l) => l.tipo === "descuento");
+      // El descuento de kg va marcado siempre, como en una nueva: un
+      // borrador sin línea de descuento puede ser solo porque entonces no
+      // había kg que descontar, y si después se apuntan, al recalcular
+      // tienen que entrar. Si no se quieren, se desmarca a mano (y el
+      // cálculo avisa de lo que se deja sin descontar).
+      App.$("liqIncluirDescuento").checked = true;
+      // La línea libre (anticipos, etc.): si no se recupera aquí, al
+      // recalcular y guardar desaparecería del borrador.
       const otra = lineasGuardadas.find((l) => l.tipo === "otro");
       if (otra) {
         App.$("liqOtroConcepto").value = otra.concepto ?? "";
@@ -400,7 +410,7 @@
     const retencionImporte = App.redondear((base + ivaImporte) * datos.retencion / 100);
     const total = App.redondear(base + ivaImporte - retencionImporte);
 
-    return { lineas, base, ivaImporte, retencionImporte, total, cajas, kg };
+    return { lineas, base, ivaImporte, retencionImporte, total, cajas, kg, descuento };
   }
 
   // Sube con cada cálculo y con cada cambio del formulario: un cálculo que
@@ -461,13 +471,19 @@
   function pintarCalculo(numRegistros, cajas, kg) {
     const previa = App.state.liquidacionPrevia;
 
+    // Kg de descuento apuntados en los registros que no se van a descontar.
+    const sinDescontar = !previa.datos.incluirDescuento && previa.descuento > 0
+      ? App.filaMensaje(4, `Hay ${App.fmtCantidad(previa.descuento)} kg de descuento en los registros `
+        + "que NO se descuentan: marca «Descontar los kg de descuento» si deben restarse.", "empty error")
+      : "";
+
     App.$("cuerpoLiqLineas").innerHTML = previa.lineas.map((l) => `
       <tr>
         <td>${App.escapar(l.concepto)}</td>
         <td class="col-num">${App.fmtCantidad(l.cantidad)}</td>
         <td class="col-num">${App.fmtPrecio(l.precio)}</td>
         <td class="col-num ${l.importe < 0 ? "negativo" : ""}"><b>${App.fmtEuro(l.importe)}</b></td>
-      </tr>`).join("");
+      </tr>`).join("") + sinDescontar;
 
     App.$("liqResumenRegistros").textContent = numRegistros === 0
       ? "Ningún registro sin liquidar en este periodo"
@@ -814,9 +830,7 @@
         "Desde": l.fecha_desde || "",
         "Hasta": l.fecha_hasta || "",
         // Las de antes de pagar por kg (sin kg_por_caja) llevan cajas en la línea.
-        "Nº Cajas": l.kg_por_caja
-          ? App.redondear(App.num(linea("bimi")?.cantidad) / App.num(l.kg_por_caja))
-          : App.num(linea("bimi")?.cantidad),
+        "Nº Cajas": cajasDeLiquidacion(l),
         "Kg": l.kg_por_caja ? App.num(linea("bimi")?.cantidad) : "",
         "Precio kg": l.precio_kg == null ? "" : App.num(l.precio_kg),
         "Precio caja": l.precio_caja == null ? "" : App.num(l.precio_caja),

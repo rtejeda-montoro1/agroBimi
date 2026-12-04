@@ -26,8 +26,9 @@
   // por defecto compartía la de la oficina: con la oficina abierta en el
   // mismo navegador, bascula.html entraba sin pedir contraseña y con el
   // usuario de la oficina.
+  const KEY_SESION = "bimi-bascula-auth";
   const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { storageKey: "bimi-bascula-auth" },
+    auth: { storageKey: KEY_SESION },
   });
 
   const KEY_CAMPANA = "bascula_campana";
@@ -769,7 +770,8 @@
   // dos tickets seguidos): no hay que cortar nada. El tamaño del papel se
   // ajusta en bascula.css.
   function imprimirJustificante(e) {
-    encolarImpresion(() => justificanteParaImprimir(e), "el justificante");
+    encolarImpresion(() => justificanteParaImprimir(e), "el justificante",
+      { clave: `justificante:${e.uuid ?? e.id}` });
   }
 
   function justificanteParaImprimir(e) {
@@ -788,8 +790,20 @@
   //  espera a la oficina) y devolver null si al final no hay que imprimir.
   // ------------------------------------------------------------------
   let colaImpresion = Promise.resolve();
+  // Claves de lo que ya está en la cola ("etiqueta:<id palet>",
+  // "justificante:<uuid>"). Se apuntan al pedirlo, no al llegarle el turno:
+  // así un segundo toque, o la comprobación de palets completos mientras se
+  // imprime otra cosa, no lo vuelven a encolar.
+  const enCola = new Set();
 
-  function encolarImpresion(preparar, descripcion = "el documento") {
+  function encolarImpresion(preparar, descripcion = "el documento", { clave = null } = {}) {
+    if (clave) {
+      if (enCola.has(clave)) {
+        toast(`Ya se está imprimiendo ${descripcion}.`);
+        return colaImpresion;
+      }
+      enCola.add(clave);
+    }
     colaImpresion = colaImpresion
       .then(preparar)
       .then(async (trabajo) => {
@@ -797,7 +811,7 @@
         try {
           await imprimirAhora(trabajo);
         } catch (error) {
-          trabajo.alFallar?.();
+          trabajo.alFallar?.(error);
           throw error;
         }
         trabajo.alImprimir?.();
@@ -807,7 +821,8 @@
         toast(error?.aviso
           ? `No se pudo imprimir ${descripcion}: ${error.aviso}`
           : `No se pudo imprimir ${descripcion}. Vuelve a intentarlo.`);
-      });
+      })
+      .finally(() => { if (clave) enCola.delete(clave); });
     return colaImpresion;
   }
 
@@ -1025,25 +1040,36 @@
     encolarImpresion(() => {
       const trabajo = etiquetaParaImprimir(p, state.palets);
       return paletCompleto(p) ? conAviso(trabajo, p.id) : trabajo;
-    }, `la etiqueta del palet ${p.codigo || ""}`.trim());
+    }, `la etiqueta del palet ${p.codigo || ""}`.trim(), { clave: claveEtiqueta(p.id) });
   }
 
+  const claveEtiqueta = (id) => `etiqueta:${id}`;
+  const etiquetaEnCola = (id) => enCola.has(claveEtiqueta(id));
+
   // Al imprimirse la etiqueta (sola o con el botón), el palet deja de estar
-  // pendiente y ya no se vuelve a imprimir solo.
-  const etiquetasEnCola = new Set();
+  // pendiente y ya no se vuelve a imprimir solo. Si QZ no contesta a
+  // tiempo, puede que la etiqueta haya salido igualmente: no se reintenta
+  // sola (saldría dos veces); se avisa para que lo miren y, si no salió,
+  // la impriman con su botón.
   function conAviso(trabajo, id) {
-    etiquetasEnCola.add(id);
     return {
       ...trabajo,
-      alImprimir: () => { etiquetasEnCola.delete(id); etiquetaImpresa(id); },
-      alFallar: () => { etiquetasEnCola.delete(id); },
+      alImprimir: () => etiquetaImpresa(id),
+      alFallar: (error) => {
+        if (!error?.sinRespuesta) return;
+        etiquetaImpresa(id);
+        alert(`QZ Tray no ha contestado al imprimir la etiqueta del palet ${trabajo.codigo || ""}.
+
+` +
+          "Puede que haya salido igualmente. Si no ha salido, imprímela desde «Palets» con «Imprimir etiqueta».");
+      },
     };
   }
 
   function hayEtiquetasPendientes() {
     if (!ETIQUETAS_EN_BASCULA) return false;
     const pendientes = almacen.leer(KEY_ETIQUETAS_PENDIENTES, []);
-    return Array.isArray(pendientes) && pendientes.some((id) => !etiquetasEnCola.has(id));
+    return Array.isArray(pendientes) && pendientes.some((id) => !etiquetaEnCola(id));
   }
 
   function etiquetaImpresa(id) {
@@ -1063,6 +1089,7 @@
     return {
       etiqueta: { html: etiquetaHTML(p), ancho, alto },
       titulo: `Etiqueta ${p.codigo || "palet"}`,
+      codigo: p.codigo || "",
     };
   }
 
@@ -1110,14 +1137,14 @@
     almacen.guardar(KEY_ETIQUETAS_PENDIENTES, [...idsNuevos]);
 
     // Las que ya están en la cola de impresión no se piden otra vez.
-    const imprimir = nuevos.filter((p) => !etiquetasEnCola.has(p.id));
+    const imprimir = nuevos.filter((p) => !etiquetaEnCola(p.id));
     if (!imprimir.length) return;
     toast(imprimir.length === 1
       ? `Palet ${imprimir[0].codigo} completo: imprimiendo su etiqueta`
       : `${imprimir.length} palets completos: imprimiendo sus etiquetas`);
     imprimir.forEach((p) =>
       encolarImpresion(() => conAviso(etiquetaParaImprimir(p, data), p.id),
-        `la etiqueta del palet ${p.codigo || ""}`.trim()));
+        `la etiqueta del palet ${p.codigo || ""}`.trim(), { clave: claveEtiqueta(p.id) }));
   }
 
   function notificarErrorEtiquetas(error, actualizarRed = true) {
@@ -1383,6 +1410,22 @@
   //  Sin cierre por inactividad: supabase-js guarda la sesión y renueva el
   //  token solo, así que la tablet sigue dentro aunque pasen días.
   // ------------------------------------------------------------------
+  // Sin red, supabase-js no puede renovar un token caducado (dura una hora):
+  // lo reintenta unos 25 s y getSession() acaba devolviendo «sin sesión» con
+  // un AuthRetryableFetchError, pero la deja guardada. Por eso la tablet
+  // entra ya con la guardada, sin esperar a esa renovación (datos de la
+  // copia y pesadas a la cola); al volver la red el token se renueva solo y
+  // se envía todo. Si la sesión ya no vale, supabase-js la borra y avisa con
+  // SIGNED_OUT: entonces sí sale el login.
+  function sesionGuardada() {
+    const guardada = almacen.leer(KEY_SESION, null);
+    return guardada?.refresh_token ? guardada : null;
+  }
+
+  function sesionGuardadaSinRed(error) {
+    return error?.name === "AuthRetryableFetchError" ? sesionGuardada() : null;
+  }
+
   function aplicarSesion(session) {
     document.body.classList.toggle("authed", !!session);
     temporizadores.forEach(clearInterval);
@@ -1403,6 +1446,15 @@
     }
     if (!state.cargado) {
       state.cargado = true;
+      // Lo guardado en la tablet se ve ya; lo del servidor lo sustituye al
+      // llegar. Sin red, cada llamada puede tardar hasta que supabase-js se
+      // rinde con el token, y mientras tanto la báscula se puede usar.
+      if (usarCache()) {
+        pintarCampanas();
+        pintarSugerencias();
+        pintarHoy();
+        pintarEntrada();
+      }
       // Primero se apuntan los palets completos que ya hay (no se
       // imprimen) y después se envía lo pendiente.
       cargarTodo()
@@ -1629,11 +1681,20 @@
     pintarEntrada();
     configurarEventos();
     mantenerPantallaEncendida();
-    const { data: { session } } = await db.auth.getSession();
-    aplicarSesion(session);
+    // Con sesión guardada se entra ya; getSession() puede tardar sin red.
+    const guardada = sesionGuardada();
+    if (guardada) aplicarSesion(guardada);
+    const { data: { session }, error } = await db.auth.getSession();
+    const vale = session || sesionGuardadaSinRed(error);
+    // Solo se vuelve a aplicar si cambia algo: entrar, o salir porque la
+    // guardada ya no vale.
+    if (!vale || !guardada) aplicarSesion(vale);
     db.auth.onAuthStateChange((evento, nuevaSesion) => {
       // La renovación del token no debe recargar ni reiniciar nada.
       if (evento === "TOKEN_REFRESHED") return;
+      // Sin red, la sesión inicial llega vacía aunque siga guardada: solo
+      // un cierre de sesión de verdad (SIGNED_OUT) saca al login.
+      if (!nuevaSesion && evento !== "SIGNED_OUT" && document.body.classList.contains("authed")) return;
       aplicarSesion(nuevaSesion);
     });
   }

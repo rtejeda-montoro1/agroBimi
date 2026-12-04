@@ -161,5 +161,13 @@
           crossorigin="anonymous"></script>
   <script src="js/qz-etiquetas.js"></script>
   <script src="js/bascula.js"></script>
+  <script>
+    // Copia en la tablet para abrir la báscula aunque se recargue sin red
+    // (ver bascula-sw.js). Solo esta página, no la oficina.
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("bascula-sw.js", { scope: "./bascula" })
+        .catch((e) => console.error("No se pudo preparar la báscula sin conexión:", e));
+    }
+  </script>
 </body>
 </html>

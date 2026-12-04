@@ -259,3 +259,76 @@ test("liquidaciones do not calculate or allow saving without the farmer's box ba
   assert.equal(getElement("btnGuardarLiquidacion").disabled, true);
   assert.match(getElement("cuerpoLiqLineas").innerHTML, /No se han podido cargar las cajas/);
 });
+
+test("liquidaciones: editing a draft without a discount line still discounts kg added later, and warns if unticked", async () => {
+  const elements = new Map();
+  const getElement = (id) => {
+    if (!elements.has(id)) elements.set(id, createElement());
+    return elements.get(id);
+  };
+  const app = { state: { agricultoresTodos: [], agricultoresActuales: [] }, dom: {} };
+  loadModule("utils.js", app, { document: { createElement: () => ({}) } });
+  Object.assign(app, {
+    $: getElement,
+    // Después de crear el borrador se apuntaron 40 kg de descuento.
+    db: { from: () => fakeQuery({ data: [{ id: 1, cajas_entradas: 10, descuento_kg: 40, liquidacion_id: 5 }], error: null }) },
+    traerTodo: (crear) => crear(),
+    consultar: async (q) => (await q).data,
+    asegurarAgricultoresTodos: async () => {},
+    ponerCampana: (sel, v) => { sel.value = String(v); },
+    abrirModal() {},
+    toast() {},
+  });
+  loadModule("paginacion.js", app);
+  const module = loadModule("liquidaciones.js", app).window.App;
+  app.dom.formLiquidacion = createElement();
+  app.dom.formLiquidacion.reset = () => {};
+  getElement("formFacturar").querySelectorAll = () => [];
+  getElement("liqOtroConcepto").closest = () => createElement();
+  module.configurarEventosLiquidaciones();
+
+  await module.abrirModalLiquidacion({
+    id: 5, agricultor_id: 3, campana_id: 1, fecha_desde: "2026-11-01", fecha_hasta: "2026-11-15",
+    precio_kg: 0.5, kg_por_caja: 1, iva_porcentaje: 0, retencion_porcentaje: 0,
+    liquidacion_lineas: [{ tipo: "bimi", cantidad: 10, precio: 0.5, importe: 5 }],
+  });
+  assert.equal(getElement("liqIncluirDescuento").checked, true);
+
+  const calcular = () => getElement("btnCalcularLiquidacion").listeners.get("click")[0]();
+  await calcular();
+  assert.deepEqual([...app.state.liquidacionPrevia.lineas].map((l) => l.tipo), ["bimi", "descuento"]);
+
+  // Desmarcado a propósito: se respeta, pero se avisa.
+  getElement("liqIncluirDescuento").checked = false;
+  await calcular();
+  assert.deepEqual([...app.state.liquidacionPrevia.lineas].map((l) => l.tipo), ["bimi"]);
+  assert.match(getElement("cuerpoLiqLineas").innerHTML, /40 kg de descuento en los registros que NO se descuentan/);
+});
+
+test("liquidaciones list shows boxes, not kg, in the Cajas column", async () => {
+  const elements = new Map();
+  const getElement = (id) => {
+    if (!elements.has(id)) elements.set(id, createElement());
+    return elements.get(id);
+  };
+  const app = { state: { agricultoresTodos: [], agricultoresActuales: [], liquidacionesActuales: [] }, dom: {} };
+  loadModule("utils.js", app, { document: { createElement: () => ({}) } });
+  const fila = { id: 1, numero: "L-1", estado: "borrador", kg_por_caja: 8, base: 400, total: 400,
+    liquidacion_lineas: [{ tipo: "bimi", cantidad: 800 }] };
+  Object.assign(app, {
+    $: getElement,
+    db: { from: () => fakeQuery({ data: [fila], error: null, count: 1 }) },
+    traerTodo: (crear) => crear(),
+    consultar: async (q) => (await q).data,
+    agricultorPorId: () => ({ nombre: "Ana" }),
+    etiquetaAgricultor: (a) => a.nombre,
+    actualizarContador() {},
+    toast() {},
+  });
+  loadModule("paginacion.js", app);
+  const module = loadModule("liquidaciones.js", app).window.App;
+  await module.cargarLiquidaciones();
+  const html = getElement("cuerpoLiquidaciones").innerHTML;
+  assert.match(html, />100</);
+  assert.doesNotMatch(html, />800</);
+});
