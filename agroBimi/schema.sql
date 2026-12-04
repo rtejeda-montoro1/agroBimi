@@ -577,6 +577,32 @@ $$;
 -- sin ese parámetro sería ambigua. (Esta línea se puede quitar cuando
 -- todas las bases de datos tengan la nueva.)
 drop function if exists public.bascula_registrar(uuid, bigint, bigint, text, integer, timestamptz, integer);
+-- ---------------------------------------------------------------------
+-- Un solo cambio de cajas/palets a la vez
+-- ---------------------------------------------------------------------
+-- Todo lo que mueve cajas entre registros y palets (pesadas de la báscula,
+-- anularlas, editar o borrar registros en la oficina, editar palets, crear
+-- o anular albaranes) coge primero este mismo bloqueo, y lo coge ANTES de
+-- bloquear ninguna fila. Así, con la oficina y la tablet a la vez:
+--   - no se cruzan: cada uno ve lo que el otro ya ha terminado (antes se
+--     podía perder una línea de palet, salir un palet con menos cajas que
+--     su albarán o quedar cajas «sin palet» en negativo);
+--   - no se bloquean entre sí («deadlock detected»), porque todos piden los
+--     bloqueos en el mismo orden: este primero y después las filas.
+-- Dura hasta el final de la transacción y se puede pedir varias veces en
+-- la misma (los triggers lo vuelven a pedir sin esperar).
+create or replace function public.bloquear_paletizado()
+returns void
+language sql
+as $$
+  select pg_advisory_xact_lock(hashtext('agrobimi_paletizar'));
+$$;
+
+revoke all on function public.bloquear_paletizado() from public, anon;
+-- La oficina lo necesita: los triggers y palet_guardar_lineas lo llaman con
+-- su usuario. Solo espera, no cambia nada.
+grant execute on function public.bloquear_paletizado() to authenticated;
+
 create or replace function public.bascula_registrar(
   p_client_uuid   uuid,
   p_agricultor_id bigint,
@@ -659,6 +685,8 @@ begin
   -- registros del mismo día.
   perform pg_advisory_xact_lock(hashtext(format('bascula_dia:%s:%s:%s:%s',
     p_agricultor_id, v_campana_id, v_fecha, p_ciclo)));
+  -- Antes del «for update» del registro (ver bloquear_paletizado).
+  perform public.bloquear_paletizado();
 
   -- Le dice al trigger registros_paletizar si reparte estas cajas en
   -- palets. Solo dura esta transacción y se vuelve a quitar abajo. Antes
@@ -766,6 +794,9 @@ begin
   if auth.uid() is null then
     raise exception 'Sesión no iniciada';
   end if;
+
+  -- Antes de bloquear la pesada y su registro (ver bloquear_paletizado).
+  perform public.bloquear_paletizado();
 
   -- Bloqueada: si dos tablets anulan la misma pesada a la vez, la segunda
   -- espera, ya no la encuentra y no resta las cajas otra vez.
@@ -1048,7 +1079,7 @@ declare
 begin
   -- Un solo reparto a la vez: dos pesadas simultáneas no pueden llenar el
   -- mismo hueco del palet abierto.
-  perform pg_advisory_xact_lock(hashtext('agrobimi_paletizar'));
+  perform public.bloquear_paletizado();
 
   select * into r from registros where id = p_registro_id;
   if not found or r.fecha is null then return; end if;
@@ -1219,6 +1250,27 @@ begin
 end;
 $$;
 
+-- Los cambios de registros que mueven cajas de palet (también los que la
+-- oficina hace directamente en la tabla) cogen el bloqueo antes de tocar
+-- ninguna fila: un trigger «for each statement» BEFORE se ejecuta antes de
+-- que el update/delete bloquee las filas. Lo demás (liquidar, facturar,
+-- fecha del CMR...) no lo necesita y no espera.
+create or replace function public.registros_bloquear_paletizado_trg()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  perform public.bloquear_paletizado();
+  return null;
+end;
+$$;
+
+drop trigger if exists registros_bloquear_paletizado on registros;
+create trigger registros_bloquear_paletizado
+  before insert or delete or update of cajas_entradas, agricultor_id, fecha on registros
+  for each statement execute function public.registros_bloquear_paletizado_trg();
+
 drop trigger if exists registros_paletizar on registros;
 create trigger registros_paletizar
   after insert or update of cajas_entradas, agricultor_id, fecha on registros
@@ -1283,7 +1335,9 @@ declare
   v_serie text;
   v_tocados bigint[] := '{}';
 begin
-  perform pg_advisory_xact_lock(hashtext('agrobimi_paletizar'));
+  -- Antes de leer cuántas cajas le quedan libres a cada registro: así nadie
+  -- las está cambiando a la vez (ver bloquear_paletizado).
+  perform public.bloquear_paletizado();
 
   if v_id is null then
     if not exists (select 1 from jsonb_array_elements(coalesce(p_lineas, '[]'::jsonb)) x
@@ -1395,6 +1449,9 @@ begin
     raise exception 'Indica el destinatario.';
   end if;
 
+  -- Antes de bloquear los palets (ver bloquear_paletizado): una pesada que
+  -- se corrige a la vez ya no puede quitar cajas de un palet que sale.
+  perform public.bloquear_paletizado();
   perform 1 from palets where id = any(p_palets) for update;
   select count(*) into v_n from palets
   where id = any(p_palets) and fecha_salida is null and num_cajas > 0;
@@ -1446,6 +1503,7 @@ language plpgsql
 set search_path = public
 as $$
 begin
+  perform public.bloquear_paletizado();
   update registros r
   set fecha_cmr = (
     select max(p.fecha_salida)
