@@ -41,22 +41,40 @@ test("agricultores load and render complete results safely", async () => {
   assert.deepEqual(app.count, ["countAgricultores", 1, "agricultor", "agricultores"]);
 });
 
-test("agricultores search escapes filter syntax and matches numeric codes", async () => {
-  const { module, elements, calls } = createAgricultoresHarness({ data: [], error: null });
-  elements.get("buscarAgricultor").value = "007";
-  await module.cargarAgricultores();
+const BUSQUEDA = [
+  { id: 1, codigo: 7, nombre: "José Martínez" },
+  { id: 2, codigo: 10, nombre: "Peña, Ana (hija)" },
+  { id: 3, codigo: 12, nombre: "Luis Gómez" },
+  { id: 4, codigo: 170, nombre: "Antonio Ruiz" },
+];
 
-  const orCall = calls.find(([name]) => name === "or");
-  assert.deepEqual(orCall, ["or", 'nombre.ilike."%007%",codigo.in.(7)']);
+async function buscar(texto) {
+  const harness = createAgricultoresHarness({ data: BUSQUEDA, error: null });
+  harness.elements.get("buscarAgricultor").value = texto;
+  await harness.module.cargarAgricultores();
+  return harness;
+}
+
+test("agricultores search ignores accents and case", async () => {
+  const { app, calls } = await buscar("JOSE martinez");
+  assert.deepEqual(app.state.agricultoresActuales.map((a) => a.id), [1]);
+  assert.equal(calls.some(([name]) => name === "or"), false);
+  assert.deepEqual((await buscar("peña, ana")).app.state.agricultoresActuales.map((a) => a.id), [2]);
+  assert.deepEqual((await buscar("gomez")).app.state.agricultoresActuales.map((a) => a.id), [3]);
 });
 
 test("agricultores search by a code prefix matches every code that starts with it", async () => {
-  const { module, elements, calls } = createAgricultoresHarness({ data: [], error: null });
-  elements.get("buscarAgricultor").value = "01";
-  await module.cargarAgricultores();
+  assert.deepEqual((await buscar("007")).app.state.agricultoresActuales.map((a) => a.id), [1]);
+  assert.deepEqual((await buscar("01")).app.state.agricultoresActuales.map((a) => a.id), [2, 3]);
+  assert.deepEqual((await buscar("1")).app.state.agricultoresActuales.map((a) => a.id), [2, 3, 4]);
+});
 
-  const orCall = calls.find(([name]) => name === "or");
-  assert.deepEqual(orCall, ["or", 'nombre.ilike."%01%",codigo.in.(1,10,11,12,13,14,15,16,17,18,19)']);
+test("agricultores search keeps the complete list for the dropdowns", async () => {
+  const { app, elements } = await buscar("zzz");
+  assert.equal(app.state.agricultoresActuales.length, 0);
+  assert.equal(app.state.agricultoresTodos.length, 4);
+  assert.match(elements.get("listaAgricultores").innerHTML, /No hay agricultores que coincidan/);
+  assert.match(elements.get("liqAgricultor").innerHTML, /Luis Gómez/);
 });
 
 test("agricultores load failure returns false and escapes the error", async () => {

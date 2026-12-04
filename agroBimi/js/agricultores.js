@@ -34,33 +34,20 @@
       normalizar(a.nombre).includes(nombre) || (a.codigo != null && codigos.has(Number(a.codigo))));
   }
 
+  // Se trae siempre la lista completa (son pocos) y se filtra aquí: así la
+  // búsqueda ignora acentos y mayúsculas igual que en la báscula ("jose"
+  // encuentra a "José"), cosa que el ilike de Supabase no hace.
   async function cargarAgricultores() {
-    const buscar = App.$("buscarAgricultor").value.trim();
-    let filtroOr = null;
-    if (buscar) {
-      // Entre comillas: una coma o un paréntesis en el nombre ("García, José")
-      // rompería el filtro de Supabase.
-      const literal = `%${buscar}%`.replace(/["\\]/g, "\\$&");
-      const filtros = [`nombre.ilike."${literal}"`];
-      const codigos = codigosQueEmpiezanPor(buscar);
-      if (codigos.length) filtros.push(`codigo.in.(${codigos.join(",")})`);
-      filtroOr = filtros.join(",");
-    }
-
-    const { data, error } = await App.traerTodo(() => {
-      const q = App.db.from("agricultores").select("*")
-        .order("codigo", { ascending: true, nullsFirst: false }).order("id");
-      return filtroOr ? q.or(filtroOr) : q;
-    });
+    const { data, error } = await App.traerTodo(() => App.db.from("agricultores").select("*")
+      .order("codigo", { ascending: true, nullsFirst: false }).order("id"));
     if (error) {
       App.dom.listaAgricultores.innerHTML = `<div class="error">Error al cargar: ${App.escapar(error.message)}</div>`;
       return false;
     }
 
-    App.state.agricultoresActuales = data || [];
-    // Sin búsqueda, lo que acabamos de traer ES la lista completa: la
-    // reutilizamos para los desplegables de los modales de gestión.
-    if (!buscar) guardarListaCompleta(App.state.agricultoresActuales);
+    guardarListaCompleta(data || []);
+    const buscar = App.$("buscarAgricultor").value.trim();
+    App.state.agricultoresActuales = buscar ? agricultoresQueCoinciden(buscar) : App.state.agricultoresTodos;
     pintarAgricultores(App.state.agricultoresActuales);
     return true;
   }
